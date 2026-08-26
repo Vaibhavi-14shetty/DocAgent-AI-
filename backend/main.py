@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from services.llm import generate_response
-
+from services.document_processor import extract_text_from_pdf
 
 app = FastAPI(
     title="DocAgent AI",
@@ -68,4 +68,23 @@ async def upload_document(file: UploadFile = File(...)):
         "filename": file.filename,
         "message": "Document uploaded successfully",
         "path": file_path,
+    }
+
+
+@app.post("/documents/extract-text")
+async def extract_document_text(file: UploadFile = File(...)):
+    upload_dir = "uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+
+    file_path = os.path.join(upload_dir, file.filename)
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    extracted_text = extract_text_from_pdf(file_path)
+
+    return {
+        "filename": file.filename,
+        "text": extracted_text,
+        "character_count": len(extracted_text),
     }
