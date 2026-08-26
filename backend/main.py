@@ -1,0 +1,71 @@
+import os
+import shutil
+
+from fastapi import File, UploadFile
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from services.llm import generate_response
+
+
+app = FastAPI(
+    title="DocAgent AI",
+    description="Autonomous AI agent for intelligent document processing",
+    version="0.1.0",
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class AIRequest(BaseModel):
+    prompt: str
+
+
+@app.get("/")
+def root():
+    return {
+        "project": "DocAgent AI",
+        "status": "running",
+        "message": "DocAgent AI backend is online",
+    }
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
+
+
+@app.post("/ai/generate")
+def generate_ai_response(request: AIRequest):
+    response = generate_response(request.prompt)
+
+    return {"response": response}
+
+
+@app.post("/documents/upload")
+async def upload_document(file: UploadFile = File(...)):
+    upload_dir = "uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+
+    file_path = os.path.join(upload_dir, file.filename)
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    return {
+        "filename": file.filename,
+        "message": "Document uploaded successfully",
+        "path": file_path,
+    }
