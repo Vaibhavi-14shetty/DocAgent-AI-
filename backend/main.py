@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from services.llm import generate_response
 from services.document_processor import extract_text_from_pdf
+from services.document_classifier import classify_document
 
 app = FastAPI(
     title="DocAgent AI",
@@ -88,3 +89,26 @@ async def extract_document_text(file: UploadFile = File(...)):
         "text": extracted_text,
         "character_count": len(extracted_text),
     }
+
+
+@app.post("/documents/classify")
+async def classify_uploaded_document(file: UploadFile = File(...)):
+    upload_dir = "uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+
+    file_path = os.path.join(upload_dir, file.filename)
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    extracted_text = extract_text_from_pdf(file_path)
+
+    if not extracted_text:
+        return {
+            "filename": file.filename,
+            "error": "No text could be extracted from this document.",
+        }
+
+    classification = classify_document(extracted_text)
+
+    return {"filename": file.filename, "classification": classification}
