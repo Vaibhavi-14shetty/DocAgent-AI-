@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from services.llm import generate_response
 from services.document_processor import extract_text_from_pdf
 from services.document_classifier import classify_document
+from services.document_organizer import organize_document
 
 app = FastAPI(
     title="DocAgent AI",
@@ -65,10 +66,34 @@ async def upload_document(file: UploadFile = File(...)):
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    # Extract document text
+    extracted_text = extract_text_from_pdf(file_path)
+
+    if not extracted_text:
+        return {
+            "filename": file.filename,
+            "message": "Document uploaded, but no text could be extracted.",
+            "path": file_path,
+        }
+
+    # Classify document using AI
+    classification = classify_document(
+        extracted_text,
+        file.filename,
+    )
+
+    # Organize document based on AI classification
+    organized_path = organize_document(
+        file_path,
+        classification["category"],
+        classification["document_type"],
+    )
+
     return {
         "filename": file.filename,
-        "message": "Document uploaded successfully",
-        "path": file_path,
+        "message": "Document uploaded and organized successfully",
+        "classification": classification,
+        "organized_path": organized_path,
     }
 
 
