@@ -109,6 +109,6 @@ async def classify_uploaded_document(file: UploadFile = File(...)):
             "error": "No text could be extracted from this document.",
         }
 
-    classification = classify_document(extracted_text)
+    classification = classify_document(extracted_text, file.filename)
 
     return {"filename": file.filename, "classification": classification}
