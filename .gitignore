@@ -13,3 +13,5 @@ organized_documents/
 # Next.js
 node_modules/
 .next/
+
+backend/vector_database/

@@ -1,5 +1,6 @@
 import os
 import shutil
+import uuid
 
 from fastapi import File, UploadFile
 
@@ -11,6 +12,8 @@ from services.llm import generate_response
 from services.document_processor import extract_text_from_pdf
 from services.document_classifier import classify_document
 from services.document_organizer import organize_document
+from services.embedding_service import generate_embedding
+from services.vector_store import add_document
 
 app = FastAPI(
     title="DocAgent AI",
@@ -89,9 +92,29 @@ async def upload_document(file: UploadFile = File(...)):
         classification["document_type"],
     )
 
+    # Generate embedding for semantic search
+    embedding = generate_embedding(extracted_text)
+
+    # Generate unique document ID
+    document_id = str(uuid.uuid4())
+
+    # Store document in vector database
+    add_document(
+        document_id=document_id,
+        embedding=embedding,
+        text=extracted_text,
+        metadata={
+            "filename": file.filename,
+            "document_type": classification["document_type"],
+            "category": classification["category"],
+            "organized_path": organized_path,
+        },
+    )
+
     return {
+        "document_id": document_id,
         "filename": file.filename,
-        "message": "Document uploaded and organized successfully",
+        "message": "Document uploaded, organized, and indexed successfully",
         "classification": classification,
         "organized_path": organized_path,
     }

@@ -83,7 +83,7 @@ DOCUMENT TEXT:
 
     # Validate and normalize the AI result
     metadata = DocumentMetadata(
-        filename="",
+        filename=filename,
         document_type=result["document_type"],
         category=result["category"],
         confidence=float(result["confidence"]),
