@@ -2,17 +2,24 @@ import os
 import shutil
 import uuid
 
-from fastapi import File, UploadFile
-
-from fastapi import FastAPI
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from services.llm import generate_response
-from services.document_processor import extract_text_from_pdf
 from services.document_classifier import classify_document
+from services.document_manager import (
+    get_all_documents,
+    get_documents_by_category,
+    get_document_by_id,
+    delete_document_by_id,
+)
+from services.document_ocr import extract_text_with_ocr
 from services.document_organizer import organize_document
+from services.document_processor import extract_text_from_pdf
+from services.document_search import search_documents
 from services.embedding_service import generate_embedding
+from services.llm import generate_response
 from services.vector_store import add_document
 
 app = FastAPI(
@@ -59,6 +66,84 @@ def generate_ai_response(request: AIRequest):
     return {"response": response}
 
 
+@app.get("/documents/search")
+def search_document(query: str):
+    results = search_documents(query)
+
+    clean_results = []
+
+    for result in results:
+        clean_results.append(
+            {
+                "document_id": result["document_id"],
+                "filename": result["metadata"]["filename"],
+                "category": result["metadata"]["category"],
+                "document_type": result["metadata"]["document_type"],
+                "organized_path": result["metadata"]["organized_path"],
+                "distance": result["distance"],
+            }
+        )
+
+    return {
+        "query": query,
+        "results": clean_results,
+        "total_results": len(clean_results),
+    }
+
+
+@app.get("/documents")
+def list_documents():
+    documents = get_all_documents()
+
+    return {
+        "documents": documents,
+        "total_documents": len(documents),
+    }
+
+
+@app.get("/documents/{document_id}/download")
+def download_document(document_id: str):
+    document = get_document_by_id(document_id)
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
+
+    file_path = document["organized_path"]
+
+    if not os.path.exists(file_path):
+        raise HTTPException(
+            status_code=404,
+            detail="Document file not found",
+        )
+
+    return FileResponse(
+        path=file_path,
+        filename=document["filename"],
+        media_type="application/pdf",
+    )
+
+
+@app.get("/documents/category/{category}")
+def list_documents_by_category(category: str):
+    documents = get_documents_by_category(category)
+
+    return {
+        "category": category,
+        "documents": documents,
+        "total_documents": len(documents),
+    }
+
+
+@app.delete("/documents/{document_id}")
+def delete_document(document_id: str):
+    result = delete_document_by_id(document_id)
+
+    return result
+
+
 @app.post("/documents/upload")
 async def upload_document(file: UploadFile = File(...)):
     upload_dir = "uploads"
@@ -69,10 +154,17 @@ async def upload_document(file: UploadFile = File(...)):
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    # Extract document text
+    # Try normal PDF text extraction first
     extracted_text = extract_text_from_pdf(file_path)
+    extraction_method = "PDF text extraction"
 
-    if not extracted_text:
+    # If no text is found, use OCR for scanned documents
+    if not extracted_text.strip():
+        extracted_text = extract_text_with_ocr(file_path)
+        extraction_method = "OCR"
+
+    # If both methods fail
+    if not extracted_text.strip():
         return {
             "filename": file.filename,
             "message": "Document uploaded, but no text could be extracted.",
@@ -115,6 +207,7 @@ async def upload_document(file: UploadFile = File(...)):
         "document_id": document_id,
         "filename": file.filename,
         "message": "Document uploaded, organized, and indexed successfully",
+        "extraction_method": extraction_method,
         "classification": classification,
         "organized_path": organized_path,
     }

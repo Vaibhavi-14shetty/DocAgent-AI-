@@ -25,3 +25,7 @@ def add_document(
         documents=[text],
         metadatas=[metadata],
     )
+
+
+def delete_document(document_id):
+    collection.delete(ids=[document_id])
