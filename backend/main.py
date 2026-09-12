@@ -22,6 +22,12 @@ from services.embedding_service import generate_embedding
 from services.llm import generate_response
 from services.vector_store import add_document
 
+from services.categories import (
+    get_custom_categories,
+    create_custom_category,
+)
+
+
 app = FastAPI(
     title="DocAgent AI",
     description="Autonomous AI agent for intelligent document processing",
@@ -39,6 +45,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class CategoryRequest(BaseModel):
+    name: str
 
 
 class AIRequest(BaseModel):
@@ -91,6 +101,32 @@ def search_document(query: str):
     }
 
 
+@app.get("/categories")
+def get_categories():
+    categories = get_custom_categories()
+
+    return {
+        "categories": categories,
+    }
+
+
+@app.post("/categories")
+def create_category(category: CategoryRequest):
+    try:
+        created_category = create_custom_category(category.name)
+
+        return {
+            "message": "Category created successfully",
+            "category": created_category,
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+
 @app.get("/documents")
 def list_documents():
     documents = get_all_documents()
@@ -135,6 +171,16 @@ def list_documents_by_category(category: str):
         "documents": documents,
         "total_documents": len(documents),
     }
+
+
+@app.get("/documents/{document_id}")
+def get_document(document_id: str):
+    document = get_document_by_id(document_id)
+
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    return {"document": document}
 
 
 @app.delete("/documents/{document_id}")
