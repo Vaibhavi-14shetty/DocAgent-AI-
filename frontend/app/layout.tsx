@@ -16,11 +16,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="bg-slate-950 text-white">
+      <body className="h-screen overflow-hidden bg-slate-950 text-white">
         <Sidebar />
 
-        <main className="min-h-screen lg:pl-72">
-          <Topbar />
+        <main className="h-screen overflow-y-auto lg:pl-72">
+        
 
           {children}
         </main>

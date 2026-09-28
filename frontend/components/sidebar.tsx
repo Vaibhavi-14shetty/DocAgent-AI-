@@ -14,11 +14,7 @@ const navigationItems = [
     href: "/upload",
     icon: "↑",
   },
-  {
-    name: "Search",
-    href: "/search",
-    icon: "⌕",
-  },
+  
   {
     name: "Documents",
     href: "/documents",

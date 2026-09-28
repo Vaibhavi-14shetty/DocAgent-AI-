@@ -286,12 +286,13 @@ export default function DocumentDetailsPage() {
                 search from anywhere in your workspace.
               </p>
 
-              <Link
-                href="/search"
-                className="mt-6 inline-flex rounded-xl border border-blue-500/20 bg-blue-500/10 px-5 py-3 text-sm font-medium text-blue-300 transition hover:bg-blue-500/20"
-              >
-                Search documents →
-              </Link>
+              <button
+  type="button"
+  onClick={() => window.history.back()}
+  className="mt-6 inline-flex rounded-xl border border-blue-500/20 bg-blue-500/10 px-5 py-3 text-sm font-medium text-blue-300 transition hover:bg-blue-500/20"
+>
+  Back to workspace →
+</button>
             </div>
           </div>
         </section>

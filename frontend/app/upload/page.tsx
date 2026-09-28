@@ -45,13 +45,18 @@ export default function UploadPage() {
 
       formData.append("file", file);
 
-      const response = await fetch(
-        "http://127.0.0.1:8000/documents/upload",
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      const token = localStorage.getItem("access_token");
+const response = await fetch(
+  "http://127.0.0.1:8000/documents/upload",
+  {
+    method: "POST",
+    headers: {
+  Authorization: `Bearer ${token}`,
+  "X-Test-Header": "hello",
+},
+    body: formData,
+  }
+);
 
       if (!response.ok) {
         throw new Error("Upload failed");

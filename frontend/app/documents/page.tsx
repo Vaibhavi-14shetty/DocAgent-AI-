@@ -16,6 +16,10 @@ export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
+  const [movingDocumentId, setMovingDocumentId] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState("");
 
   const fetchDocuments = async () => {
     try {
@@ -41,8 +45,27 @@ export default function DocumentsPage() {
     }
   };
 
+  const fetchCategories = async () => {
+  try {
+    const response = await fetch(
+      "http://127.0.0.1:8000/categories"
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch categories");
+    }
+
+    const data = await response.json();
+
+    setAvailableCategories(data.categories || []);
+  } catch (err) {
+    console.error(err);
+  }
+};
+
   useEffect(() => {
     fetchDocuments();
+    fetchCategories();
   }, []);
 
   const categories = useMemo(() => {
@@ -93,6 +116,46 @@ export default function DocumentsPage() {
       setError("Could not delete the document.");
     }
   };
+
+  const moveDocument = async (documentId: string) => {
+console.log("Document ID:", documentId);
+if (!newCategory) {
+    setError("Please select a category.");
+    return;
+  }
+
+  try {
+    const token = localStorage.getItem("access_token");
+
+    const response = await fetch(
+      `http://127.0.0.1:8000/documents/${documentId}/category`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          new_category: newCategory,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Move failed");
+    }
+
+    setMovingDocumentId(null);
+    setNewCategory("");
+    setSuccessMessage("Document moved successfully!");
+    setError("");
+
+    await fetchDocuments();
+  } catch (err) {
+    console.error(err);
+    setError("Could not move the document.");
+  }
+};
 
     return (
      <main className="min-h-screen bg-slate-950 px-6 py-10 text-white lg:px-10">
@@ -151,6 +214,12 @@ export default function DocumentsPage() {
         {error && (
           <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
             {error}
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="mb-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-emerald-300">
+            {successMessage}
           </div>
         )}
 
@@ -233,22 +302,76 @@ export default function DocumentsPage() {
                     </span>
                   </div>
 
+{movingDocumentId === document.document_id && (
+  <div className="mt-5 rounded-2xl border border-violet-500/20 bg-violet-500/5 p-4">
+    <p className="mb-2 text-sm font-medium text-violet-200">
+      Move to category
+    </p>
+
+    <select
+      value={newCategory}
+      onChange={(event) => setNewCategory(event.target.value)}
+      className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none"
+    >
+      <option value="">Select category</option>
+
+      {availableCategories.map((category) => (
+        <option key={category} value={category}>
+          {category}
+        </option>
+      ))}
+    </select>
+
+    <div className="mt-3 flex gap-2">
+      <button
+  type="button"
+  onClick={() => {
+console.log("Document ID:", document.document_id);
+moveDocument(document.document_id);
+  }}
+  className="flex-1 rounded-xl bg-violet-600 py-2 text-sm font-medium hover:bg-violet-500"
+>
+  Confirm Move
+</button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setMovingDocumentId(null);
+          setNewCategory("");
+        }}
+        className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300"
+      >
+        Cancel
+      </button>
+    </div>
+  </div>
+)}
+
+
                   {/* Actions */}
 
-                  <div className="mt-7 flex gap-2 border-t border-white/5 pt-5">
+              <div className="mt-7 flex gap-2 border-t border-white/5 pt-5">
   <button
-    onClick={() =>
-      downloadDocument(document.document_id)
-    }
+    onClick={() => downloadDocument(document.document_id)}
     className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-medium transition hover:bg-blue-500"
   >
     Download
   </button>
 
   <button
-    onClick={() =>
-      deleteDocument(document.document_id)
-    }
+    type="button"
+    onClick={() => {
+      setMovingDocumentId(document.document_id);
+      setNewCategory(document.category);
+    }}
+    className="rounded-xl border border-violet-500/20 bg-violet-500/10 px-4 text-sm text-violet-300 transition hover:bg-violet-500/20"
+  >
+    Move
+  </button>
+
+  <button
+    onClick={() => deleteDocument(document.document_id)}
     className="rounded-xl border border-red-500/15 bg-red-500/[0.04] px-4 text-sm text-red-300 transition hover:bg-red-500/10"
   >
     Delete
@@ -263,3 +386,4 @@ export default function DocumentsPage() {
     </main>
   );
 }
+

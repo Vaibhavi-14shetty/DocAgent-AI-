@@ -2,7 +2,13 @@ import os
 import shutil
 import uuid
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import (
+    FastAPI,
+    File,
+    HTTPException,
+    UploadFile,
+    Depends,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -13,6 +19,7 @@ from services.document_manager import (
     get_documents_by_category,
     get_document_by_id,
     delete_document_by_id,
+    move_document_to_category,
 )
 from services.document_ocr import extract_text_with_ocr
 from services.document_organizer import organize_document
@@ -27,13 +34,23 @@ from services.categories import (
     create_custom_category,
 )
 
+from auth import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    get_current_user,
+)
+
+from database import initialize_database
+from fastapi import Form
+from database import get_connection
 
 app = FastAPI(
     title="DocAgent AI",
     description="Autonomous AI agent for intelligent document processing",
     version="0.1.0",
 )
-
+initialize_database()
 
 app.add_middleware(
     CORSMiddleware,
@@ -51,8 +68,17 @@ class CategoryRequest(BaseModel):
     name: str
 
 
+class MoveDocumentRequest(BaseModel):
+    new_category: str
+
+
 class AIRequest(BaseModel):
     prompt: str
+
+
+class AuthRequest(BaseModel):
+    email: str
+    password: str
 
 
 @app.get("/")
@@ -70,15 +96,21 @@ def health():
 
 
 @app.post("/ai/generate")
-def generate_ai_response(request: AIRequest):
+def generate_ai_response(
+    request: AIRequest,
+    current_user: str = Depends(get_current_user),
+):
     response = generate_response(request.prompt)
 
     return {"response": response}
 
 
 @app.get("/documents/search")
-def search_document(query: str):
-    results = search_documents(query)
+def search_document(
+    query: str,
+    current_user: str = Depends(get_current_user),
+):
+    results = search_documents(query, current_user)
 
     clean_results = []
 
@@ -128,8 +160,8 @@ def create_category(category: CategoryRequest):
 
 
 @app.get("/documents")
-def list_documents():
-    documents = get_all_documents()
+def list_documents(current_user: str = Depends(get_current_user)):
+    documents = get_all_documents(current_user)
 
     return {
         "documents": documents,
@@ -138,8 +170,11 @@ def list_documents():
 
 
 @app.get("/documents/{document_id}/download")
-def download_document(document_id: str):
-    document = get_document_by_id(document_id)
+def download_document(
+    document_id: str,
+    current_user: str = Depends(get_current_user),
+):
+    document = get_document_by_id(document_id, current_user)
 
     if not document:
         raise HTTPException(
@@ -163,8 +198,11 @@ def download_document(document_id: str):
 
 
 @app.get("/documents/category/{category}")
-def list_documents_by_category(category: str):
-    documents = get_documents_by_category(category)
+def list_documents_by_category(
+    category: str,
+    current_user: str = Depends(get_current_user),
+):
+    documents = get_documents_by_category(category, current_user)
 
     return {
         "category": category,
@@ -174,24 +212,57 @@ def list_documents_by_category(category: str):
 
 
 @app.get("/documents/{document_id}")
-def get_document(document_id: str):
-    document = get_document_by_id(document_id)
+def get_document(
+    document_id: str,
+    current_user: str = Depends(get_current_user),
+):
+    document = get_document_by_id(document_id, current_user)
 
     if not document:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found",
+        )
 
     return {"document": document}
 
 
 @app.delete("/documents/{document_id}")
-def delete_document(document_id: str):
-    result = delete_document_by_id(document_id)
+def delete_document(
+    document_id: str,
+    current_user: str = Depends(get_current_user),
+):
+    result = delete_document_by_id(document_id, current_user)
+
+    return result
+
+
+@app.patch("/documents/{document_id}/category")
+def move_document(
+    document_id: str,
+    request: MoveDocumentRequest,
+    current_user: str = Depends(get_current_user),
+):
+    result = move_document_to_category(
+        document_id,
+        request.new_category,
+        current_user,
+    )
+
+    if not result["success"]:
+        raise HTTPException(
+            status_code=404,
+            detail=result["message"],
+        )
 
     return result
 
 
 @app.post("/documents/upload")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(
+    file: UploadFile = File(...),
+    current_user: str = Depends(get_current_user),
+):
     upload_dir = "uploads"
     os.makedirs(upload_dir, exist_ok=True)
 
@@ -246,6 +317,7 @@ async def upload_document(file: UploadFile = File(...)):
             "document_type": classification["document_type"],
             "category": classification["category"],
             "organized_path": organized_path,
+            "user_id": current_user,
         },
     )
 
@@ -260,7 +332,10 @@ async def upload_document(file: UploadFile = File(...)):
 
 
 @app.post("/documents/extract-text")
-async def extract_document_text(file: UploadFile = File(...)):
+async def extract_document_text(
+    file: UploadFile = File(...),
+    current_user: str = Depends(get_current_user),
+):
     upload_dir = "uploads"
     os.makedirs(upload_dir, exist_ok=True)
 
@@ -279,7 +354,10 @@ async def extract_document_text(file: UploadFile = File(...)):
 
 
 @app.post("/documents/classify")
-async def classify_uploaded_document(file: UploadFile = File(...)):
+async def classify_uploaded_document(
+    file: UploadFile = File(...),
+    current_user: str = Depends(get_current_user),
+):
     upload_dir = "uploads"
     os.makedirs(upload_dir, exist_ok=True)
 
@@ -299,3 +377,83 @@ async def classify_uploaded_document(file: UploadFile = File(...)):
     classification = classify_document(extracted_text, file.filename)
 
     return {"filename": file.filename, "classification": classification}
+
+
+@app.post("/auth/signup")
+def signup(request: AuthRequest):
+    email = request.email.strip().lower()
+
+    if len(request.password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must contain at least 8 characters",
+        )
+
+    connection = get_connection()
+
+    try:
+        password_hash = hash_password(request.password)
+
+        cursor = connection.execute(
+            """
+            INSERT INTO users (email, password_hash)
+            VALUES (?, ?)
+            """,
+            (email, password_hash),
+        )
+
+        connection.commit()
+
+        user_id = str(cursor.lastrowid)
+        token = create_access_token(user_id)
+
+        return {
+            "message": "Signup successful",
+            "access_token": token,
+            "token_type": "bearer",
+        }
+
+    except Exception:
+        connection.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered",
+        )
+
+    finally:
+        connection.close()
+
+
+@app.post("/auth/login")
+def login(request: AuthRequest):
+    email = request.email.strip().lower()
+
+    connection = get_connection()
+
+    user = connection.execute(
+        """
+        SELECT id, password_hash
+        FROM users
+        WHERE email = ?
+        """,
+        (email,),
+    ).fetchone()
+
+    connection.close()
+
+    if not user or not verify_password(
+        request.password,
+        user["password_hash"],
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password",
+        )
+
+    token = create_access_token(str(user["id"]))
+
+    return {
+        "message": "Login successful",
+        "access_token": token,
+        "token_type": "bearer",
+    }

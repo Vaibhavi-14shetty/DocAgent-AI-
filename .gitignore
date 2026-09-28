@@ -17,3 +17,9 @@ backend/vector_database/
 # Next.js
 frontend/node_modules/
 frontend/.next/
+
+# Local database
+users.db
+
+# Python virtual environment
+env/

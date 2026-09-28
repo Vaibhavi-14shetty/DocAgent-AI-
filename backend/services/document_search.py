@@ -4,6 +4,7 @@ from services.vector_store import get_collection
 
 def search_documents(
     query: str,
+    user_id: str,
     n_results: int = 5,
     distance_threshold: float = 1.60,
 ) -> list:
@@ -21,6 +22,7 @@ def search_documents(
     results = collection.query(
         query_embeddings=[query_embedding],
         n_results=n_results,
+        where={"user_id": user_id},
     )
 
     documents = []
