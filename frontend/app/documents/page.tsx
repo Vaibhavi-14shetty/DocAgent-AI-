@@ -27,7 +27,7 @@ export default function DocumentsPage() {
       setError("");
 
       const response = await fetch(
-        "http://127.0.0.1:8000/documents"
+        `${process.env.NEXT_PUBLIC_API_URL}/documents`
       );
 
       if (!response.ok) {
@@ -48,7 +48,7 @@ export default function DocumentsPage() {
   const fetchCategories = async () => {
   try {
     const response = await fetch(
-      "http://127.0.0.1:8000/categories"
+      `${process.env.NEXT_PUBLIC_API_URL}/categories`
     );
 
     if (!response.ok) {
@@ -86,7 +86,7 @@ export default function DocumentsPage() {
 
   const downloadDocument = (documentId: string) => {
     window.open(
-      `http://127.0.0.1:8000/documents/${documentId}/download`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/download`,
       "_blank"
     );
   };
@@ -100,10 +100,8 @@ export default function DocumentsPage() {
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:8000/documents/${documentId}`,
-        {
-          method: "DELETE",
-        }
+        `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}`,
+        { method: "DELETE" }
       );
 
       if (!response.ok) {
@@ -128,7 +126,7 @@ if (!newCategory) {
     const token = localStorage.getItem("access_token");
 
     const response = await fetch(
-      `http://127.0.0.1:8000/documents/${documentId}/category`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/category`,
       {
         method: "PATCH",
         headers: {

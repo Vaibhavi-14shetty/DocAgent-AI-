@@ -30,7 +30,7 @@ export default function DocumentDetailsPage() {
         setLoading(true);
 
         const response = await fetch(
-          `http://127.0.0.1:8000/documents/${documentId}`
+          `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}`
         );
 
         if (!response.ok) {
@@ -55,7 +55,7 @@ export default function DocumentDetailsPage() {
 
   const downloadDocument = () => {
     window.open(
-      `http://127.0.0.1:8000/documents/${documentId}/download`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/download`,
       "_blank"
     );
   };
@@ -75,7 +75,7 @@ export default function DocumentDetailsPage() {
       setDeleting(true);
 
       const response = await fetch(
-        `http://127.0.0.1:8000/documents/${documentId}`,
+        `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}`,
         {
           method: "DELETE",
         }

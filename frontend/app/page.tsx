@@ -57,7 +57,7 @@ export default function Home() {
   const fetchCustomCategories = async () => {
   try {
     const response = await fetch(
-      "http://127.0.0.1:8000/categories"
+      `${process.env.NEXT_PUBLIC_API_URL}/categories`
     );
 
     if (!response.ok) {
@@ -113,7 +113,7 @@ export default function Home() {
       const token = localStorage.getItem("access_token");
 
 const response = await fetch(
-  "http://127.0.0.1:8000/documents",
+    `${process.env.NEXT_PUBLIC_API_URL}/documents`,
   {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -139,7 +139,7 @@ const response = await fetch(
   try {
     const token = localStorage.getItem("access_token");
 const response = await fetch(
-      `http://127.0.0.1:8000/documents/${documentId}/download`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/download`,
       {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -183,7 +183,7 @@ const response = await fetch(
     const token = localStorage.getItem("access_token");
 
     const response = await fetch(
-      `http://127.0.0.1:8000/documents/${documentId}`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}`,
       {
         method: "DELETE",
         headers: {
@@ -230,7 +230,7 @@ useEffect(() => {
 
     const token = localStorage.getItem("access_token");
 const response = await fetch(
-  `http://127.0.0.1:8000/documents/search?query=${encodeURIComponent(
+  `${process.env.NEXT_PUBLIC_API_URL}/documents/search?query=${encodeURIComponent(
     query
   )}`,
   {
@@ -273,7 +273,7 @@ setUploading(true);
     formData.append("file", file);
 const token = localStorage.getItem("access_token");
 const response = await fetch(
-  "http://127.0.0.1:8000/documents/upload",
+  `${process.env.NEXT_PUBLIC_API_URL}/documents`,
   {
     method: "POST",
     headers: {
@@ -314,7 +314,7 @@ const createCustomCategory = async () => {
     setError("");
 
     const response = await fetch(
-      "http://127.0.0.1:8000/categories",
+      `${process.env.NEXT_PUBLIC_API_URL}/categories`,
       {
         method: "POST",
         headers: {
@@ -460,7 +460,7 @@ const createCustomCategory = async () => {
     const token = localStorage.getItem("access_token");
 
     const response = await fetch(
-      `http://127.0.0.1:8000/documents/${documentId}/category`,
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/category`,
       {
         method: "PATCH",
         headers: {
@@ -503,7 +503,7 @@ const createCustomCategory = async () => {
 
     const token = localStorage.getItem("access_token");
 const response = await fetch(
-      `http://127.0.0.1:8000/documents/search?query=${encodeURIComponent(
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/search?query=${encodeURIComponent(
         query
       )}`,
       {
