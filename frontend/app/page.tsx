@@ -135,10 +135,11 @@ const response = await fetch(
     }
   };
 
-  const downloadDocument = async (documentId: string) => {
+  const openDocument = async (documentId: string) => {
   try {
     const token = localStorage.getItem("access_token");
-const response = await fetch(
+
+    const response = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/download`,
       {
         headers: {
@@ -148,20 +149,45 @@ const response = await fetch(
     );
 
     if (!response.ok) {
-      throw new Error("Download failed");
+      throw new Error("Could not open document");
     }
 
     const blob = await response.blob();
 
     const url = window.URL.createObjectURL(blob);
 
+    window.open(url, "_blank");
+
+  } catch (err) {
+    console.error("Open document failed:", err);
+    setError("Could not open the document.");
+  }
+};
+
+  const downloadDocument = async (documentId: string) => {
+  try {
+    const token = localStorage.getItem("access_token");
+
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/download`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Could not download document");
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "document.pdf";
-
+    link.download = documents.find((item) => item.document_id === documentId)?.filename ?? "document";
     document.body.appendChild(link);
     link.click();
-
     link.remove();
     window.URL.revokeObjectURL(url);
   } catch (err) {
@@ -356,6 +382,45 @@ const createCustomCategory = async () => {
     setError("");
   };
 
+  const moveDocument = async (documentId: string) => {
+    if (!newCategory) {
+      setError("Please select a category.");
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("access_token");
+
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/category`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            new_category: newCategory,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Move failed");
+      }
+
+      setMovingDocumentId(null);
+      setNewCategory("");
+      setError("");
+      setMessage("Document moved successfully!");
+
+      await fetchDocuments();
+    } catch (err) {
+      console.error("Move failed:", err);
+      setError("Could not move the document.");
+    }
+  };
+
   const renderDocumentCard = (document: DocumentItem) => (
     <div
       key={document.document_id}
@@ -374,122 +439,88 @@ const createCustomCategory = async () => {
       </div>
 
       {/* Move controls */}
-{movingDocumentId === document.document_id && (
-  <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-    <p className="mb-2 text-xs text-slate-400">
-      Move document to:
-    </p>
+      {movingDocumentId === document.document_id && (
+        <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <p className="mb-2 text-xs text-slate-400">Move document to:</p>
 
-    <select
-      value={newCategory}
-      onChange={(event) => setNewCategory(event.target.value)}
-      className="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
-    >
-      <option value="">Select category</option>
+          <select
+            value={newCategory}
+            onChange={(event) => setNewCategory(event.target.value)}
+            className="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+          >
+            <option value="">Select category</option>
 
-      {[
-        "Finance",
-        "Employment",
-        "Education",
-        "Legal",
-        "Personal",
-        "Other",
-      ].map((category) => (
-        <option key={category} value={category}>
-          {category}
-        </option>
-      ))}
-    </select>
+            {[
+              "Finance",
+              "Employment",
+              "Education",
+              "Legal",
+              "Personal",
+              "Other",
+            ].map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
 
-    <div className="mt-3 flex gap-2">
-      <button
-        onClick={() => moveDocument(document.document_id)}
-        className="flex-1 rounded-xl bg-blue-600 py-2 text-sm font-medium transition hover:bg-blue-500"
-      >
-        Move
-      </button>
+          <div className="mt-3 flex gap-2">
+            <button
+              onClick={() => moveDocument(document.document_id)}
+              className="flex-1 rounded-xl bg-blue-600 py-2 text-sm font-medium transition hover:bg-blue-500"
+            >
+              Move
+            </button>
 
-      <button
-        onClick={() => {
-          setMovingDocumentId(null);
-          setNewCategory("");
-        }}
-        className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/5"
-      >
-        Cancel
-      </button>
-    </div>
-  </div>
-)}
+            <button
+              onClick={() => {
+                setMovingDocumentId(null);
+                setNewCategory("");
+              }}
+              className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/5"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
-<div className="mt-6 flex gap-2">
-  <button
-    onClick={() => downloadDocument(document.document_id)}
-    className="flex-1 rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium transition hover:bg-blue-500"
-  >
-    Download
-  </button>
+      <div className="mt-6 flex gap-2">
+        <button
+          onClick={() => openDocument(document.document_id)}
+          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium transition hover:bg-white/10"
+        >
+          Open
+        </button>
 
-  <button
-    onClick={() => {
-      setMovingDocumentId(document.document_id);
-      setNewCategory("");
-    }}
-    className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/5"
-  >
-    Move
-  </button>
+        <button
+          onClick={() => downloadDocument(document.document_id)}
+          className="flex-1 rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium transition hover:bg-blue-500"
+        >
+          Download
+        </button>
 
-  <button
-    onClick={() => deleteDocument(document.document_id)}
-    className="rounded-xl border border-red-500/20 px-3 py-2 text-sm text-red-300 transition hover:bg-red-500/10"
-  >
-    Delete
-  </button>
-</div>
+        <button
+          onClick={() => {
+            setMovingDocumentId(document.document_id);
+            setNewCategory("");
+          }}
+          className="rounded-xl border border-white/10 px-4 py-2 text-sm text-slate-300 transition hover:bg-white/5"
+        >
+          Move
+        </button>
+
+        <button
+          onClick={() => deleteDocument(document.document_id)}
+          className="rounded-xl border border-red-500/20 px-3 py-2 text-sm text-red-300 transition hover:bg-red-500/10"
+        >
+          Delete
+        </button>
+      </div>
     </div>
   );
 
-  const moveDocument = async (documentId: string) => {
-  if (!newCategory) {
-    setError("Please select a category.");
-    return;
-  }
-
-  try {
-    const token = localStorage.getItem("access_token");
-
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/documents/${documentId}/category`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          new_category: newCategory,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Move failed");
-    }
-
-    setMovingDocumentId(null);
-    setNewCategory("");
-    setError("");
-    setMessage("Document moved successfully!");
-
-    await fetchDocuments();
-  } catch (err) {
-    console.error("Move failed:", err);
-    setError("Could not move the document.");
-  }
-};
-
-    const searchForDocuments = async (queryOverride?: string) => {
+  const searchForDocuments = async (queryOverride?: string) => {
   const query = (queryOverride ?? searchQuery).trim();
 
   if (!query) {
@@ -502,7 +533,7 @@ const createCustomCategory = async () => {
     setError("");
 
     const token = localStorage.getItem("access_token");
-const response = await fetch(
+    const response = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL}/documents/search?query=${encodeURIComponent(
         query
       )}`,

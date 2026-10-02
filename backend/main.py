@@ -192,8 +192,10 @@ def download_document(
 
     return FileResponse(
         path=file_path,
-        filename=document["filename"],
         media_type="application/pdf",
+        headers={
+            "Content-Disposition": "inline",
+        },
     )
 
 
