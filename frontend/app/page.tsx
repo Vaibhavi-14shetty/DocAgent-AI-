@@ -273,7 +273,7 @@ setUploading(true);
     formData.append("file", file);
 const token = localStorage.getItem("access_token");
 const response = await fetch(
-  `${process.env.NEXT_PUBLIC_API_URL}/documents`,
+  `${process.env.NEXT_PUBLIC_API_URL}/documents/upload`,
   {
     method: "POST",
     headers: {

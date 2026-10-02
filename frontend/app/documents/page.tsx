@@ -22,31 +22,40 @@ export default function DocumentsPage() {
   const [newCategory, setNewCategory] = useState("");
 
   const fetchDocuments = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  try {
+    setLoading(true);
+    setError("");
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/documents`
-      );
+    const token = localStorage.getItem("access_token");
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch documents");
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/documents`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       }
+    );
 
-      const data = await response.json();
-
-      setDocuments(data.documents || []);
-    } catch (err) {
-      console.error(err);
-      setError("Could not load your documents.");
-    } finally {
-      setLoading(false);
+    if (!response.ok) {
+      throw new Error("Failed to fetch documents");
     }
-  };
+
+    const data = await response.json();
+
+    setDocuments(data.documents || []);
+  } catch (err) {
+    console.error(err);
+    setError("Could not load your documents.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   const fetchCategories = async () => {
   try {
+    const token = localStorage.getItem("access_token");
+
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL}/categories`
     );

@@ -6,7 +6,7 @@ def search_documents(
     query: str,
     user_id: str,
     n_results: int = 5,
-    distance_threshold: float = 1.60,
+    distance_threshold: float = 2.00,
 ) -> list:
     """
     Search documents using semantic similarity.
