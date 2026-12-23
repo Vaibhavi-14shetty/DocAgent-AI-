@@ -32,3 +32,9 @@ env/
 .env
 *.env
 backend/.env
+
+# Python cache and virtual environments
+.venv/
+
+# ChromaDB databases and backups
+backend/vector_database*/

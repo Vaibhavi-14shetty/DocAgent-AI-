@@ -632,6 +632,14 @@ const createCustomCategory = async () => {
   </div>
 </div>
 
+{message && (
+  <div className="mx-auto mb-8 flex max-w-2xl items-center justify-center rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-500/15 via-emerald-400/10 to-teal-500/15 px-6 py-5 text-center text-emerald-200 shadow-[0_0_30px_rgba(16,185,129,0.15)] ring-1 ring-emerald-400/10">
+    <span className="text-sm font-semibold tracking-wide">
+      {message}
+    </span>
+  </div>
+)}
+
 {/* OVERVIEW */}
 {activeView === "overview" && (
   <motion.div
@@ -917,12 +925,6 @@ const createCustomCategory = async () => {
                   : "Upload & Process Document"}
               </button>
 
-              {message && (
-                <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-emerald-300">
-                  {message}
-                </div>
-              )}
-
               {error && (
                 <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-red-300">
                   {error}
@@ -1137,13 +1139,7 @@ const createCustomCategory = async () => {
                   Upload Document
                 </button>
               </div>
-              ) : (
-                <>
-            {message && (
-  <div className="mb-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-emerald-300">
-    {message}
-  </div>
-)}
+              ) : (             <>
 
 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
   {filteredDocuments.map(renderDocumentCard)}

@@ -10,6 +10,7 @@ def organize_document(
     source_path: str,
     category: str,
     document_type: str,
+    user_id: str,
 ) -> str:
 
     # Create category folder

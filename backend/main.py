@@ -1,6 +1,7 @@
 import os
 import shutil
 import uuid
+import time
 
 from fastapi import (
     FastAPI,
@@ -12,6 +13,11 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from text_chunker import chunk_text
+from services.vector_store import (
+    add_document_chunks,
+    add_document,
+)
 
 from services.document_classifier import classify_document
 from services.document_manager import (
@@ -265,72 +271,161 @@ async def upload_document(
     file: UploadFile = File(...),
     current_user: str = Depends(get_current_user),
 ):
-    upload_dir = "uploads"
-    os.makedirs(upload_dir, exist_ok=True)
+    # Accept PDF files only
+    original_filename = os.path.basename(file.filename or "document.pdf")
 
-    file_path = os.path.join(upload_dir, file.filename)
+    if not original_filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported.",
+        )
 
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    # Verify that the file actually contains PDF data
+    file_header = file.file.read(5)
+    file.file.seek(0)
 
-    # Try normal PDF text extraction first
-    extracted_text = extract_text_from_pdf(file_path)
-    extraction_method = "PDF text extraction"
+    if file_header != b"%PDF-":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF file.",
+        )
 
-    # If no text is found, use OCR for scanned documents
-    if not extracted_text.strip():
-        extracted_text = extract_text_with_ocr(file_path)
-        extraction_method = "OCR"
+    # Create a separate upload directory for each user
+    user_upload_dir = os.path.join(
+        "uploads",
+        f"user_{current_user}",
+    )
+    os.makedirs(user_upload_dir, exist_ok=True)
 
-    # If both methods fail
-    if not extracted_text.strip():
+    # Generate a unique server-side filename
+    stored_filename = f"{uuid.uuid4().hex}.pdf"
+    file_path = os.path.join(user_upload_dir, stored_filename)
+
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        total_start = time.perf_counter()
+        stage_start = time.perf_counter()
+
+        # Step 1: Extract PDF text
+        extracted_text = extract_text_from_pdf(file_path)
+
+        print(
+            f"[TIMING] PDF text extraction: "
+            f"{time.perf_counter() - stage_start:.2f} seconds"
+        )
+
+        extraction_method = "PDF text extraction"
+
+        # Step 2: OCR fallback
+        if not extracted_text.strip():
+            stage_start = time.perf_counter()
+
+            extracted_text = extract_text_with_ocr(file_path)
+            extraction_method = "OCR"
+
+            print(
+                f"[TIMING] OCR extraction: "
+                f"{time.perf_counter() - stage_start:.2f} seconds"
+            )
+
+        # Stop if no text was extracted
+        if not extracted_text.strip():
+            return {
+                "filename": original_filename,
+                "message": "Document uploaded, but no text could be extracted.",
+            }
+
+        # Step 3: Gemini document classification
+        stage_start = time.perf_counter()
+
+        classification = classify_document(
+            extracted_text,
+            original_filename,
+        )
+
+        print(
+            f"[TIMING] Document classification: "
+            f"{time.perf_counter() - stage_start:.2f} seconds"
+        )
+
+        # Organize the document inside the user's folder
+        organized_path = organize_document(
+            file_path,
+            classification["category"],
+            classification["document_type"],
+            current_user,
+        )
+
+        # Step 4: Split extracted text into chunks
+        stage_start = time.perf_counter()
+
+        chunks = chunk_text(extracted_text)
+
+        if not chunks:
+            raise HTTPException(
+                status_code=400,
+                detail="No text available for indexing.",
+            )
+
+        print(f"[INFO] Generated {len(chunks)} text chunks")
+
+        # Step 5: Generate embeddings for each chunk
+        embeddings = [generate_embedding(chunk) for chunk in chunks]
+
+        print(
+            f"[TIMING] Chunking and embedding generation: "
+            f"{time.perf_counter() - stage_start:.2f} seconds"
+        )
+
+        document_id = str(uuid.uuid4())
+
+        # Step 6: Store document chunks in ChromaDB
+        stage_start = time.perf_counter()
+
+        add_document_chunks(
+            document_id=document_id,
+            chunks=chunks,
+            embeddings=embeddings,
+            metadata={
+                "filename": original_filename,
+                "document_type": classification["document_type"],
+                "category": classification["category"],
+                "organized_path": organized_path,
+                "user_id": current_user,
+            },
+        )
+
+        print(
+            f"[TIMING] ChromaDB indexing: "
+            f"{time.perf_counter() - stage_start:.2f} seconds"
+        )
+
+        print(
+            f"[TIMING] TOTAL PROCESSING TIME: "
+            f"{time.perf_counter() - total_start:.2f} seconds"
+        )
+
         return {
-            "filename": file.filename,
-            "message": "Document uploaded, but no text could be extracted.",
-            "path": file_path,
+            "filename": original_filename,
+            "document_id": document_id,
+            "classification": classification,
+            "organized_path": organized_path,
+            "chunk_count": len(chunks),
+            "extraction_method": extraction_method,
+            "message": "Document uploaded and indexed successfully.",
         }
 
-    # Classify document using AI
-    classification = classify_document(
-        extracted_text,
-        file.filename,
-    )
-
-    # Organize document based on AI classification
-    organized_path = organize_document(
-        file_path,
-        classification["category"],
-        classification["document_type"],
-    )
-
-    # Generate embedding for semantic search
-    embedding = generate_embedding(extracted_text)
-
-    # Generate unique document ID
-    document_id = str(uuid.uuid4())
-
-    # Store document in vector database
-    add_document(
-        document_id=document_id,
-        embedding=embedding,
-        text=extracted_text,
-        metadata={
-            "filename": file.filename,
-            "document_type": classification["document_type"],
-            "category": classification["category"],
-            "organized_path": organized_path,
-            "user_id": current_user,
-        },
-    )
-
-    return {
-        "document_id": document_id,
-        "filename": file.filename,
-        "message": "Document uploaded, organized, and indexed successfully",
-        "extraction_method": extraction_method,
-        "classification": classification,
-        "organized_path": organized_path,
-    }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to process document: {exc}",
+        )
 
 
 @app.post("/documents/extract-text")
